@@ -127,7 +127,7 @@ async fn async_new_swap_server(
 			.unwrap()
 			.local_addr()
 			.unwrap(),
-		grin_node_url: node.lock().api_address().to_string(),
+		grin_node_url: node_addr.to_string(),
 		grin_node_foreign_api_secret_path: None,
 		wallet_owner_url: wallet.owner_address().to_string(),
 		wallet_owner_secret_path: None,
@@ -194,7 +194,7 @@ async fn async_new_mix_server(
 			.unwrap()
 			.local_addr()
 			.unwrap(),
-		grin_node_url: node.lock().api_address().to_string(),
+		grin_node_url: node_addr.to_string(),
 		grin_node_foreign_api_secret_path: None,
 		wallet_owner_url: wallet.owner_address().to_string(),
 		wallet_owner_secret_path: None,
