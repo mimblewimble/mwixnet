@@ -89,6 +89,9 @@ fn real_main() -> Result<(), Box<dyn std::error::Error>> {
 		Some(path) => PathBuf::from(path),
 		None => {
 			let mut grin_path = config::get_grin_path(&chain_type);
+			if args.subcommand_name() == Some("init-config") {
+				std::fs::create_dir_all(&grin_path)?;
+			}
 			grin_path.push("mwixnet-config.toml");
 			grin_path
 		}

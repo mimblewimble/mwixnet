@@ -21,6 +21,17 @@ A grin-wallet account must be created for receiving extra mwixnet fees. The wall
 
 To run without a server wallet, set `collect_fees = false` in the config or pass `--no_fee_collection`. Hop fees are then paid entirely to miners.
 
+#### Snap
+
+```sh
+snap run mwixnet init-config
+snap_dir="$HOME/snap/mwixnet/common/.grin/main"
+install -m 600 "$HOME/.grin/main/.foreign_api_secret" "$snap_dir/"
+install -m 600 "$HOME/.grin/main/.owner_api_secret" "$snap_dir/"
+```
+
+Skip the last line with `--no_fee_collection`. For testnet, add `--testnet` before `init-config` and replace `main` with `test`.
+
 ### Usage
 With a fully synced node and, when collecting fees, a wallet listening at the configured addresses, start the server by running `mwixnet` and entering the requested passwords.
 

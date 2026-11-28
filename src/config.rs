@@ -577,7 +577,10 @@ pub fn load_config(
 }
 
 pub fn get_grin_path(chain_type: &ChainTypes) -> PathBuf {
-	let mut grin_path = dirs::home_dir().unwrap_or_default();
+	let mut grin_path = std::env::var_os("SNAP_USER_COMMON")
+		.map(PathBuf::from)
+		.or_else(dirs::home_dir)
+		.unwrap_or_default();
 	grin_path.push(GRIN_HOME);
 	grin_path.push(chain_type.shortname());
 	grin_path
