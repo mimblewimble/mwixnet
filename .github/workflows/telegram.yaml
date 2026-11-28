@@ -40,7 +40,7 @@ on:
         required: false
   pull_request_target:
     types: [opened, reopened, ready_for_review, closed]
-    branches: [master, staging]
+    branches: [main, staging]
   issues:
     types: [opened, reopened, closed]
 
@@ -95,7 +95,7 @@ jobs:
 
           if [ -n "$NOTIFY_TITLE" ]; then
             actor=$(html_escape "$ACTOR")
-            commit_message=$(html_escape "$NOTIFY_COMMIT_MESSAGE")
+            commit_message=$(html_escape "${NOTIFY_COMMIT_MESSAGE:0:3000}")
             ref_name=$(html_escape "$REF_NAME")
             text=$(printf "<b>%s</b>\n<b>Build %s</b>" "$NOTIFY_TITLE" "$NOTIFY_STATUS")
 
