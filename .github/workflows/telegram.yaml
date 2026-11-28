@@ -17,10 +17,6 @@ on:
         required: false
         type: string
         default: ""
-      image_tag:
-        required: false
-        type: string
-        default: ""
       artifact_url:
         required: false
         type: string
@@ -35,8 +31,6 @@ on:
       TELEGRAM_CHAT_ID:
         required: false
       TELEGRAM_MESSAGE_THREAD_ID:
-        required: false
-      GHCR_USERNAME:
         required: false
   pull_request_target:
     types: [opened, reopened, ready_for_review, closed]
@@ -55,7 +49,6 @@ jobs:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
       TELEGRAM_MESSAGE_THREAD_ID: ${{ secrets.TELEGRAM_MESSAGE_THREAD_ID }}
-      GHCR_USERNAME: ${{ secrets.GHCR_USERNAME }}
     steps:
       - name: Send Telegram message
         if: ${{ env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != '' }}
@@ -76,7 +69,6 @@ jobs:
           NOTIFY_STATUS: ${{ inputs.status }}
           NOTIFY_DETAILS: ${{ inputs.details }}
           NOTIFY_IMAGE: ${{ inputs.image }}
-          NOTIFY_IMAGE_TAG: ${{ inputs.image_tag }}
           NOTIFY_ARTIFACT_URL: ${{ inputs.artifact_url }}
           NOTIFY_COMMIT_MESSAGE: ${{ inputs.commit_message }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -111,10 +103,6 @@ jobs:
 
             if [ -n "$NOTIFY_IMAGE" ]; then
               text=$(printf "%s\n<b>Image:</b> %s" "$text" "$NOTIFY_IMAGE")
-            elif [ -n "$NOTIFY_IMAGE_TAG" ]; then
-              image_owner="${GHCR_USERNAME:-${REPOSITORY%%/*}}"
-              image_name="${REPOSITORY#*/}"
-              text=$(printf "%s\n<b>Image:</b> ghcr.io/%s/%s:%s" "$text" "$image_owner" "$image_name" "$NOTIFY_IMAGE_TAG")
             fi
 
             text=$(printf "%s\n<b>Commit:</b> <a href=\"%s\">%s</a>" \

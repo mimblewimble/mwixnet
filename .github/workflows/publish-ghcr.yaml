@@ -57,7 +57,6 @@ jobs:
         id: build
         uses: docker/build-push-action@v7
         with:
-          build-args: BUILDKIT_CONTEXT_KEEP_GIT_DIR=1
           provenance: false
           sbom: false
           platforms: ${{ matrix.platform }}
