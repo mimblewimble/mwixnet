@@ -20,6 +20,19 @@ concurrency:
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      prerelease: ${{ steps.tag.outputs.prerelease }}
+    steps:
+      - id: tag
+        run: |
+          prerelease=false
+          if [[ "$GITHUB_REF" == refs/tags/v* && "${GITHUB_REF_NAME%%+*}" == *-* ]]; then
+            prerelease=true
+          fi
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+
   linux-release:
     name: Linux Release
     runs-on: ubuntu-latest
@@ -221,13 +234,16 @@ jobs:
           submodules: recursive
 
       - name: Build
-        run: cargo build --release --locked --bins --target x86_64-apple-darwin
+        run: LZMA_API_STATIC=1 cargo build --release --locked --bins --target x86_64-apple-darwin
 
       - name: Check binary
+        shell: bash
+        working-directory: target/x86_64-apple-darwin/release
         run: |
           for binary in mwixnet mwixnet-monitor; do
-            file target/x86_64-apple-darwin/release/"$binary"
-            target/x86_64-apple-darwin/release/"$binary" --help
+            file "$binary"
+            otool -L "$binary" | awk '/\/liblzma\./ { print; exit 1 }'
+            "./$binary" --help
           done
 
       - name: Archive
@@ -262,13 +278,16 @@ jobs:
           submodules: recursive
 
       - name: Build
-        run: cargo build --release --locked --bins --target aarch64-apple-darwin
+        run: LZMA_API_STATIC=1 cargo build --release --locked --bins --target aarch64-apple-darwin
 
       - name: Check binary
+        shell: bash
+        working-directory: target/aarch64-apple-darwin/release
         run: |
           for binary in mwixnet mwixnet-monitor; do
-            file target/aarch64-apple-darwin/release/"$binary"
-            target/aarch64-apple-darwin/release/"$binary" --help
+            file "$binary"
+            otool -L "$binary" | awk '/\/liblzma\./ { print; exit 1 }'
+            "./$binary" --help
           done
 
       - name: Archive
@@ -336,21 +355,27 @@ jobs:
 
   docker:
     name: Docker
+    needs: version
     uses: ./.github/workflows/publish-ghcr.yaml
+    with:
+      prerelease: ${{ needs.version.outputs.prerelease == 'true' }}
     permissions:
       contents: read
       packages: write
 
   snap:
     name: Snap
+    needs: version
     uses: ./.github/workflows/snap.yaml
     with:
       build_label: ${{ github.ref_name == 'main' && 'latest' || github.ref_name == 'staging' && 'staging-latest' || github.ref_type == 'tag' && github.ref_name || github.sha }}
+      prerelease: ${{ needs.version.outputs.prerelease == 'true' }}
 
   release:
     name: Publish release
     if: startsWith(github.ref, 'refs/tags/v')
     needs:
+      - version
       - linux-release
       - linux-musl
       - bsd
@@ -374,13 +399,14 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          prerelease: ${{ needs.version.outputs.prerelease }}
           files: release/*
 
   telegram-notify:
     name: Telegram Notification
     if: always()
     needs:
+      - version
       - linux-release
       - linux-musl
       - bsd
@@ -405,6 +431,6 @@ jobs:
         <b>Docker:</b> ${{ needs.docker.result }}
         <b>Snap:</b> ${{ needs.snap.result }}
         <b>Release:</b> ${{ needs.release.result }}
-      image_tag: ${{ needs.docker.outputs.image_tag }}
+      image: ${{ needs.docker.outputs.image }}
       artifact_url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       commit_message: ${{ github.event.head_commit.message }}

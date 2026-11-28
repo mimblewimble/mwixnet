@@ -6,6 +6,9 @@ on:
       build_label:
         required: true
         type: string
+      prerelease:
+        required: true
+        type: boolean
 
 permissions:
   contents: read
@@ -36,7 +39,7 @@ jobs:
           grade=devel
           if [ "$GITHUB_REF_NAME" = main ]; then
             grade=stable
-          elif [[ "$GITHUB_REF" == refs/tags/v* && "$GITHUB_REF_NAME" != *-* ]]; then
+          elif [[ "$GITHUB_REF" == refs/tags/v* && '${{ inputs.prerelease }}' = false ]]; then
             grade=stable
           fi
           mkdir -p snap
