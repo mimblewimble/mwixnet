@@ -32,6 +32,8 @@ install -m 600 "$HOME/.grin/main/.owner_api_secret" "$snap_dir/"
 
 Skip the last line with `--no_fee_collection`. For testnet, add `--testnet` before `init-config` and replace `main` with `test`.
 
+Run the Snap monitor with `snap run mwixnet.monitor` and the [monitor arguments](#monitor).
+
 ### Usage
 With a fully synced node and, when collecting fees, a wallet listening at the configured addresses, start the server by running `mwixnet` and entering the requested passwords.
 

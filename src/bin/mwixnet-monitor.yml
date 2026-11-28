@@ -3,7 +3,7 @@ about: Check onion health every two minutes
 
 args:
   - data_dir:
-      help: Tor data directory (default ~/.grin/mwixnet-monitor)
+      help: Tor data directory (default .grin/mwixnet-monitor under home or SNAP_USER_COMMON)
       long: data_dir
       short: d
       value_name: DIR

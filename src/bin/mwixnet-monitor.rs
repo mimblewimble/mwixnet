@@ -21,9 +21,8 @@ use std::time::{Duration, Instant};
 
 use grin_tor::ov3::OnionV3Address;
 use grin_tor::start_tor;
-use grin_wallet_config::config::GRIN_HOME;
 use grin_wallet_libwallet::mwixnet::{MwixnetClient, MwixnetClientImpl, MwixnetResponse};
-use mwixnet::config::{ConfigError, TorMwixnetConfig};
+use mwixnet::config::{grin_home_path, ConfigError, TorMwixnetConfig};
 
 fn target(value: &str) -> Result<(String, OnionV3Address), String> {
 	let (name, address) = value.split_once('=').ok_or("Expected NAME=ADDRESS.onion")?;
@@ -60,12 +59,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 	// Set Tor data path.
 	let data_dir = match args.value_of("data_dir") {
 		Some(value) => PathBuf::from(value),
-		None => {
-			let mut grin_path = dirs::home_dir().unwrap_or_default();
-			grin_path.push(GRIN_HOME);
-			grin_path.push("mwixnet-monitor");
-			grin_path
-		}
+		None => grin_home_path().join("mwixnet-monitor"),
 	};
 	config.data_file_dir = data_dir.to_str().unwrap().into();
 
