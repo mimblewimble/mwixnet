@@ -51,6 +51,3 @@ function_name = "0.3.0"
 grin_wallet_libwallet = { path = "grin-wallet/libwallet", features = ["mwixnet-test"] }
 grin_wallet_controller = { path = "grin-wallet/controller" }
 grin_servers = { path = "grin-wallet/grin/servers" }
-
-[patch.crates-io]
-lmdb-master-sys = { git = "https://github.com/mimblewimble/heed", rev = "f3b6d4a28d7a42d80a99ebbf161aa0cfb40742ec" }

@@ -161,7 +161,7 @@ jobs:
     timeout-minutes: 120
     defaults:
       run:
-        shell: cpa.sh {0} --sync-files runner-to-vm
+        shell: cpa.sh {0}
     strategy:
       fail-fast: false
       matrix:
@@ -226,15 +226,6 @@ jobs:
           set -e
           cd target/release
           openssl sha256 "mwixnet-${BUILD_LABEL}-${{ matrix.os }}-x86_64.tar.gz" > "mwixnet-${BUILD_LABEL}-${{ matrix.os }}-x86_64-sha256sum.txt"
-
-      - name: Copy artifacts
-        shell: bash
-        run: |
-          archive="mwixnet-${BUILD_LABEL}-${{ matrix.os }}-x86_64.tar.gz"
-          checksum="mwixnet-${BUILD_LABEL}-${{ matrix.os }}-x86_64-sha256sum.txt"
-          remote="runner@cross_platform_actions_host:${GITHUB_WORKSPACE}/target/release"
-          mkdir -p target/release
-          scp "${remote}/${archive}" "${remote}/${checksum}" target/release/
 
       - name: Upload artifact
         uses: actions/upload-artifact@v6

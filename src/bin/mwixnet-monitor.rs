@@ -43,7 +43,9 @@ fn target(value: &str) -> Result<(String, OnionV3Address), String> {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
 	let yml = load_yaml!("mwixnet-monitor.yml");
-	let args = App::from_yaml(yml).get_matches();
+	let args = App::from_yaml(yml)
+		.version(env!("CARGO_PKG_VERSION"))
+		.get_matches();
 	let targets: Vec<_> = args
 		.values_of("target")
 		.unwrap()
