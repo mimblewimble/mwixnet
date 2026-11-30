@@ -27,6 +27,8 @@ jobs:
       release: ${{ steps.tag.outputs.release }}
       prerelease: ${{ steps.tag.outputs.prerelease }}
     steps:
+      - uses: actions/checkout@v6
+        if: github.ref_type == 'tag'
       - id: tag
         run: |
           release=false
@@ -42,6 +44,9 @@ jobs:
             release=true
             if [[ "${GITHUB_REF_NAME%%+*}" == *-* ]]; then
               prerelease=true
+            elif [[ "${GITHUB_REF_NAME%%+*}" != "v$(awk -F '["+]' '/^version = "/ { print $2; exit }' Cargo.toml)" ]]; then
+              echo "::error::Release tag $GITHUB_REF_NAME does not match the package version in Cargo.toml"
+              exit 1
             fi
           fi
           {

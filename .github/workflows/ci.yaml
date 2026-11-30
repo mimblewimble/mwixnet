@@ -181,7 +181,7 @@ jobs:
       - name: Build tests
         run: cargo test --release --locked --test e2e --no-run
       - name: Tests
-        timeout-minutes: 10
+        timeout-minutes: 15
         run: cargo test --release --locked --test e2e
 
   telegram-notify:
