@@ -37,7 +37,7 @@ jobs:
       - name: Prepare snapcraft project
         run: |
           grade=devel
-          if [ "$GITHUB_REF_NAME" = main ]; then
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
             grade=stable
           elif [[ "$GITHUB_REF" == refs/tags/v* && '${{ inputs.prerelease }}' = false ]]; then
             grade=stable
@@ -46,16 +46,26 @@ jobs:
           sed "s/SNAP_GRADE/$grade/" .packaging/snaps/snapcraft.yaml > snap/snapcraft.yaml
 
       - name: Build snap package
+        id: build
         uses: snapcore/action-build@v1
         with:
           path: .
 
-      - name: Prepare artifact
+      - name: Smoke test installed snap
+        env:
+          SNAP_FILE: ${{ steps.build.outputs.snap }}
         run: |
-          snap=$(find . -maxdepth 1 -name "*.snap" -print -quit)
+          sudo snap install --dangerous "$SNAP_FILE"
+          mkdir -p "$HOME/snap/mwixnet/common"
+          TMPDIR="$HOME/snap/mwixnet/common" sh .github/scripts/smoke.sh /snap/bin/mwixnet /snap/bin/mwixnet.monitor
+
+      - name: Prepare artifact
+        env:
+          SNAP_FILE: ${{ steps.build.outputs.snap }}
+        run: |
           asset=mwixnet-${BUILD_LABEL}-linux-${{ matrix.arch }}.snap
-          mv "$snap" "$asset"
-          openssl dgst -sha256 -r "$asset" > "${asset}-sha256sum.txt"
+          mv "$SNAP_FILE" "$asset"
+          openssl sha256 "$asset" > "${asset}-sha256sum.txt"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v6

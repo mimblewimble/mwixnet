@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 env:
-  BUILD_LABEL: ${{ github.ref_name == 'main' && 'latest' || github.ref_name == 'staging' && 'staging-latest' || github.ref_type == 'tag' && github.ref_name || github.sha }}
+  BUILD_LABEL: ${{ github.ref == 'refs/heads/main' && 'latest' || github.ref == 'refs/heads/staging' && 'staging-latest' || github.ref_type == 'tag' && github.ref_name || github.sha }}
 
 concurrency:
   group: cd-${{ github.ref }}
@@ -23,17 +23,35 @@ jobs:
   version:
     runs-on: ubuntu-latest
     outputs:
+      build_label: ${{ steps.tag.outputs.build_label }}
+      release: ${{ steps.tag.outputs.release }}
       prerelease: ${{ steps.tag.outputs.prerelease }}
     steps:
       - id: tag
         run: |
+          release=false
           prerelease=false
-          if [[ "$GITHUB_REF" == refs/tags/v* && "${GITHUB_REF_NAME%%+*}" == *-* ]]; then
-            prerelease=true
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            number='(0|[1-9][0-9]*)'
+            identifier="($number|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+            version="^v$number\.$number\.$number(-$identifier(\.$identifier)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$"
+            if [[ ! "$GITHUB_REF_NAME" =~ $version || ${#GITHUB_REF_NAME} -gt 129 ]]; then
+              echo "::error::Expected a v-prefixed SemVer tag that fits a Docker tag"
+              exit 1
+            fi
+            release=true
+            if [[ "${GITHUB_REF_NAME%%+*}" == *-* ]]; then
+              prerelease=true
+            fi
           fi
-          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          {
+            echo "build_label=$BUILD_LABEL"
+            echo "release=$release"
+            echo "prerelease=$prerelease"
+          } >> "$GITHUB_OUTPUT"
 
   linux-release:
+    needs: version
     name: Linux Release
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -50,8 +68,10 @@ jobs:
         run: |
           for binary in mwixnet mwixnet-monitor; do
             file target/release/"$binary"
-            target/release/"$binary" --help
           done
+
+      - name: Smoke test
+        run: sh .github/scripts/smoke.sh "$PWD/target/release/mwixnet" "$PWD/target/release/mwixnet-monitor"
 
       - name: Archive
         working-directory: target/release
@@ -59,7 +79,7 @@ jobs:
 
       - name: Create checksum
         working-directory: target/release
-        run: openssl dgst -sha256 -r "mwixnet-${BUILD_LABEL}-linux-x86_64.tar.gz" > "mwixnet-${BUILD_LABEL}-linux-x86_64-sha256sum.txt"
+        run: openssl sha256 "mwixnet-${BUILD_LABEL}-linux-x86_64.tar.gz" > "mwixnet-${BUILD_LABEL}-linux-x86_64-sha256sum.txt"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v6
@@ -72,6 +92,7 @@ jobs:
           retention-days: 14
 
   linux-musl:
+    needs: version
     name: Linux musl ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
@@ -84,11 +105,11 @@ jobs:
           - arch: x86_64
             runner: ubuntu-24.04
             target: x86_64-unknown-linux-musl
-            image: messense/rust-musl-cross:x86_64-musl@sha256:ce75e9174325d4fbb3de85c309e2d7ca29f7500169bc4b5d2c611ff7e86d549a
+            image: ghcr.io/rust-cross/rust-musl-cross:x86_64-musl@sha256:3f1010eb48311dfde5d51f011163451940af34bd317355c4a8652ce6b4b61051
           - arch: arm64
             runner: ubuntu-24.04-arm
             target: aarch64-unknown-linux-musl
-            image: messense/rust-musl-cross:aarch64-musl@sha256:ecae5dd62d1c938c14f8071d36c16fa699860aace03bfb5284fb1216474d2643
+            image: ghcr.io/rust-cross/rust-musl-cross:aarch64-musl@sha256:02e790506c5f15a533bc05b3af8719b16a8a2314480f6f0fdc0166432035d9b4
     steps:
       - uses: actions/checkout@v6
         with:
@@ -110,8 +131,10 @@ jobs:
               echo "$name is dynamically linked"
               exit 1
             fi
-            "$binary" --help
           done
+
+      - name: Smoke test
+        run: sh .github/scripts/smoke.sh "$PWD/target/${{ matrix.target }}/release/mwixnet" "$PWD/target/${{ matrix.target }}/release/mwixnet-monitor"
 
       - name: Archive
         working-directory: target/${{ matrix.target }}/release
@@ -119,7 +142,7 @@ jobs:
 
       - name: Create checksum
         working-directory: target/${{ matrix.target }}/release
-        run: openssl dgst -sha256 -r "mwixnet-${BUILD_LABEL}-linux-${{ matrix.arch }}-musl.tar.gz" > "mwixnet-${BUILD_LABEL}-linux-${{ matrix.arch }}-musl-sha256sum.txt"
+        run: openssl sha256 "mwixnet-${BUILD_LABEL}-linux-${{ matrix.arch }}-musl.tar.gz" > "mwixnet-${BUILD_LABEL}-linux-${{ matrix.arch }}-musl-sha256sum.txt"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v6
@@ -132,6 +155,7 @@ jobs:
           retention-days: 14
 
   bsd:
+    needs: version
     name: ${{ matrix.name }} x86_64
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -186,8 +210,10 @@ jobs:
                 exit 1
               fi
             fi
-            "$binary" --help
           done
+
+      - name: Smoke test
+        run: sh .github/scripts/smoke.sh "$PWD/target/release/mwixnet" "$PWD/target/release/mwixnet-monitor"
 
       - name: Archive
         run: |
@@ -199,7 +225,7 @@ jobs:
         run: |
           set -e
           cd target/release
-          openssl dgst -sha256 -r "mwixnet-${BUILD_LABEL}-${{ matrix.os }}-x86_64.tar.gz" > "mwixnet-${BUILD_LABEL}-${{ matrix.os }}-x86_64-sha256sum.txt"
+          openssl sha256 "mwixnet-${BUILD_LABEL}-${{ matrix.os }}-x86_64.tar.gz" > "mwixnet-${BUILD_LABEL}-${{ matrix.os }}-x86_64-sha256sum.txt"
 
       - name: Copy artifacts
         shell: bash
@@ -221,6 +247,7 @@ jobs:
           retention-days: 14
 
   macos-release-x86:
+    needs: version
     name: macOS Release - x86_64
     runs-on: macos-15-intel
     timeout-minutes: 120
@@ -243,8 +270,10 @@ jobs:
           for binary in mwixnet mwixnet-monitor; do
             file "$binary"
             otool -L "$binary" | awk '/\/liblzma\./ { print; exit 1 }'
-            "./$binary" --help
           done
+
+      - name: Smoke test
+        run: sh .github/scripts/smoke.sh "$PWD/target/x86_64-apple-darwin/release/mwixnet" "$PWD/target/x86_64-apple-darwin/release/mwixnet-monitor"
 
       - name: Archive
         working-directory: target/x86_64-apple-darwin/release
@@ -252,7 +281,7 @@ jobs:
 
       - name: Create checksum
         working-directory: target/x86_64-apple-darwin/release
-        run: openssl dgst -sha256 -r "mwixnet-${BUILD_LABEL}-macos-x86_64.tar.gz" > "mwixnet-${BUILD_LABEL}-macos-x86_64-sha256sum.txt"
+        run: openssl sha256 "mwixnet-${BUILD_LABEL}-macos-x86_64.tar.gz" > "mwixnet-${BUILD_LABEL}-macos-x86_64-sha256sum.txt"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v6
@@ -265,6 +294,7 @@ jobs:
           retention-days: 14
 
   macos-release-arm64:
+    needs: version
     name: macOS Release - arm64
     runs-on: macos-latest
     timeout-minutes: 120
@@ -287,8 +317,10 @@ jobs:
           for binary in mwixnet mwixnet-monitor; do
             file "$binary"
             otool -L "$binary" | awk '/\/liblzma\./ { print; exit 1 }'
-            "./$binary" --help
           done
+
+      - name: Smoke test
+        run: sh .github/scripts/smoke.sh "$PWD/target/aarch64-apple-darwin/release/mwixnet" "$PWD/target/aarch64-apple-darwin/release/mwixnet-monitor"
 
       - name: Archive
         working-directory: target/aarch64-apple-darwin/release
@@ -296,7 +328,7 @@ jobs:
 
       - name: Create checksum
         working-directory: target/aarch64-apple-darwin/release
-        run: openssl dgst -sha256 -r "mwixnet-${BUILD_LABEL}-macos-arm64.tar.gz" > "mwixnet-${BUILD_LABEL}-macos-arm64-sha256sum.txt"
+        run: openssl sha256 "mwixnet-${BUILD_LABEL}-macos-arm64.tar.gz" > "mwixnet-${BUILD_LABEL}-macos-arm64-sha256sum.txt"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v6
@@ -309,6 +341,7 @@ jobs:
           retention-days: 14
 
   windows-release:
+    needs: version
     name: Windows Release
     runs-on: windows-2022
     timeout-minutes: 120
@@ -324,11 +357,9 @@ jobs:
       - name: Build
         run: cargo build --release --locked --bins
 
-      - name: Check binary
+      - name: Smoke test
         shell: bash
-        run: |
-          target/release/mwixnet.exe --help
-          target/release/mwixnet-monitor.exe --help
+        run: sh .github/scripts/smoke.sh "$PWD/target/release/mwixnet.exe" "$PWD/target/release/mwixnet-monitor.exe"
 
       - name: Archive
         working-directory: target/release
@@ -338,10 +369,7 @@ jobs:
       - name: Create checksum
         working-directory: target/release
         shell: pwsh
-        run: |
-          $archive = "mwixnet-${env:BUILD_LABEL}-win-x86_64.zip"
-          $hash = (Get-FileHash -Algorithm SHA256 $archive).Hash.ToLowerInvariant()
-          "$hash  $archive" | Set-Content -Encoding ascii "mwixnet-${env:BUILD_LABEL}-win-x86_64-sha256sum.txt"
+        run: Get-FileHash -Algorithm SHA256 "mwixnet-${env:BUILD_LABEL}-win-x86_64.zip" | Format-List | Out-String | ForEach-Object { $_.Trim() } > "mwixnet-${env:BUILD_LABEL}-win-x86_64-sha256sum.txt"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v6
@@ -359,21 +387,21 @@ jobs:
     uses: ./.github/workflows/publish-ghcr.yaml
     with:
       prerelease: ${{ needs.version.outputs.prerelease == 'true' }}
-    permissions:
-      contents: read
-      packages: write
+    secrets:
+      GHCR_USERNAME: ${{ secrets.GHCR_USERNAME }}
+      GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
 
   snap:
     name: Snap
     needs: version
     uses: ./.github/workflows/snap.yaml
     with:
-      build_label: ${{ github.ref_name == 'main' && 'latest' || github.ref_name == 'staging' && 'staging-latest' || github.ref_type == 'tag' && github.ref_name || github.sha }}
+      build_label: ${{ needs.version.outputs.build_label }}
       prerelease: ${{ needs.version.outputs.prerelease == 'true' }}
 
   release:
     name: Publish release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: needs.version.outputs.release == 'true'
     needs:
       - version
       - linux-release

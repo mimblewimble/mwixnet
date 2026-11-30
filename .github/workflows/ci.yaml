@@ -19,6 +19,7 @@ jobs:
         run: cargo +1.99.0 clippy --workspace --all-targets --locked -- -D warnings
 
   linux-tests:
+    needs: clippy
     name: Linux Tests
     runs-on: ubuntu-latest
     steps:
@@ -31,6 +32,7 @@ jobs:
           cargo test --release --locked --doc
 
   musl-tests:
+    needs: clippy
     name: Linux musl ${{ matrix.arch }} Tests
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
@@ -45,11 +47,11 @@ jobs:
           - arch: x86_64
             runner: ubuntu-24.04
             target: x86_64-unknown-linux-musl
-            image: messense/rust-musl-cross:x86_64-musl@sha256:ce75e9174325d4fbb3de85c309e2d7ca29f7500169bc4b5d2c611ff7e86d549a
+            image: ghcr.io/rust-cross/rust-musl-cross:x86_64-musl@sha256:3f1010eb48311dfde5d51f011163451940af34bd317355c4a8652ce6b4b61051
           - arch: arm64
             runner: ubuntu-24.04-arm
             target: aarch64-unknown-linux-musl
-            image: messense/rust-musl-cross:aarch64-musl@sha256:ecae5dd62d1c938c14f8071d36c16fa699860aace03bfb5284fb1216474d2643
+            image: ghcr.io/rust-cross/rust-musl-cross:aarch64-musl@sha256:02e790506c5f15a533bc05b3af8719b16a8a2314480f6f0fdc0166432035d9b4
     steps:
       - uses: actions/checkout@v6
         with:
@@ -73,6 +75,7 @@ jobs:
           cargo test --release --locked --target ${{ matrix.target }} --doc
 
   macos-tests:
+    needs: clippy
     name: macOS Tests
     runs-on: macos-latest
     steps:
@@ -85,6 +88,7 @@ jobs:
           cargo test --release --locked --doc
 
   windows-tests:
+    needs: clippy
     name: Windows Tests
     runs-on: windows-2022
     env:
@@ -100,9 +104,13 @@ jobs:
         run: cargo test --release --locked --doc
 
   bsd-tests:
+    needs: clippy
     name: ${{ matrix.name }} Tests
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    concurrency:
+      group: bsd-${{ matrix.os }}
+      cancel-in-progress: false
     defaults:
       run:
         shell: cpa.sh {0} --sync-files runner-to-vm
@@ -164,6 +172,7 @@ jobs:
           cargo test --release --locked --doc
 
   e2e-tests:
+    needs: clippy
     name: Linux E2E Tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
