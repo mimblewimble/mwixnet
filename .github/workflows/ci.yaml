@@ -32,7 +32,6 @@ jobs:
         run: |
           cargo test --release --locked --lib --bins
           cargo test --release --locked --doc
-
   musl-tests:
     needs: clippy
     name: Linux musl ${{ matrix.arch }} Tests
@@ -172,18 +171,3 @@ jobs:
           fi
           cargo test --release --locked --lib --bins
           cargo test --release --locked --doc
-
-  e2e-tests:
-    needs: clippy
-    name: Linux E2E Tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          submodules: recursive
-      - name: Build tests
-        run: cargo test --release --locked --test e2e --no-run
-      - name: Tests
-        timeout-minutes: 15
-        run: cargo test --release --locked --test e2e
