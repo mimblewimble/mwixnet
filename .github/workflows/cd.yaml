@@ -25,6 +25,7 @@ jobs:
 
   version:
     needs: ci
+    runs-on: ubuntu-latest
     outputs:
       build_label: ${{ steps.tag.outputs.build_label }}
       release: ${{ steps.tag.outputs.release }}
