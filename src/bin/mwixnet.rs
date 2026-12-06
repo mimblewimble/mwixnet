@@ -76,7 +76,9 @@ fn real_main() -> Result<(), Box<dyn std::error::Error>> {
 	init_logging();
 
 	let yml = load_yaml!("mwixnet.yml");
-	let args = App::from_yaml(yml).get_matches();
+	let args = App::from_yaml(yml)
+		.version(env!("CARGO_PKG_VERSION"))
+		.get_matches();
 	let server_pass_file = args.value_of("server_pass_file");
 	let chain_type = if args.is_present("testnet") {
 		ChainTypes::Testnet
@@ -89,6 +91,9 @@ fn real_main() -> Result<(), Box<dyn std::error::Error>> {
 		Some(path) => PathBuf::from(path),
 		None => {
 			let mut grin_path = config::get_grin_path(&chain_type);
+			if args.subcommand_name() == Some("init-config") {
+				std::fs::create_dir_all(&grin_path)?;
+			}
 			grin_path.push("mwixnet-config.toml");
 			grin_path
 		}

@@ -193,8 +193,10 @@ async fn async_add_kernel_and_collect_fees(
 /// # Arguments
 ///
 /// * `excess`: A reference to a `SecretKey`. This key is used as an excess value for the transaction.
-///   The excess is a kind of cryptographic proof that the total sum of outputs and fees equals the total sum of inputs.
-/// * `fee`: An unsigned 64-bit integer representing the transaction fee in nanogrin. This is the fee that will be paid to the miner who mines the block containing this transaction.
+///   The excess is a kind of cryptographic proof that the total sum of outputs and fees equals the
+///   total sum of inputs.
+/// * `fee`: An unsigned 64-bit integer representing the transaction fee in nanogrin. This is the fee
+///   that will be paid to the miner who mines the block containing this transaction.
 ///
 /// # Returns
 ///
